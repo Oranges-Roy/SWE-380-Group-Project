@@ -1,18 +1,11 @@
 import os
 import sqlite3
 import pandas as pd
+from tqdm import tqdm
 
-# Define default database path and expanded target languages
+# Define default database path and target languages
 default_dbpath = "agent_skills_release.db"
-target_languages = (
-    "c++",
-    "cpp",
-    "python",
-    "py",
-    "rust",
-    "javascript",
-    "js",
-)
+target_languages = ("c++", "cpp", "python", "py", "rust", "javascript", "js")
 
 # Loop until a valid database file path is provided
 while True:
@@ -21,10 +14,8 @@ while True:
         .strip()
         .strip("'\"")
     )
-    # Use default if user hits Enter without typing a path
     dbpath = user_input if user_input else default_dbpath
     
-    # Verify file existence
     if os.path.isfile(dbpath):
         print(f"Connecting to database at: {dbpath}")
         break
@@ -36,7 +27,7 @@ conn = sqlite3.connect(dbpath)
 # Dynamically generate safe placeholders for the tuple
 placeholders = ','.join(['?'] * len(target_languages))
 
-# Query filtering by target languages, joining repos with artifacts, and keeping primary records
+# Query filtering by target languages and primary deduplication
 query = f"""
 SELECT 
     a.repo_full_name,
@@ -54,11 +45,22 @@ WHERE LOWER(r.language) IN ({placeholders})
   AND a.dedup_primary = 1;
 """
 
-df = pd.read_sql_query(query, conn, params=target_languages)
+print("Extracting records from database...")
+
+# Read in chunks with a progress bar
+chunk_size = 5000
+chunks = []
+
+# Using tqdm to monitor chunked SQL retrieval
+for chunk in tqdm(pd.read_sql_query(query, conn, params=target_languages, chunksize=chunk_size), desc="Loading Chunks"):
+    chunks.append(chunk)
+
+# Combine all chunks into a single DataFrame
+df = pd.concat(chunks, ignore_index=True)
 conn.close()
 
 # Print extraction stats and language breakdown
-print(f"Total primary skills extracted: {len(df)}")
+print(f"\nTotal primary skills extracted: {len(df)}")
 print("\nBreakdown by language:")
 print(df['language'].value_counts(dropna=False))
 
@@ -66,6 +68,6 @@ print(df['language'].value_counts(dropna=False))
 os.makedirs("data", exist_ok=True)
 
 # Save output
-output_file = "data/extracted_skills_multilang.csv"
+output_file = "data/extracted_skills_sample.csv"
 df.to_csv(output_file, index=False)
 print(f"\nSaved output to {output_file}")
