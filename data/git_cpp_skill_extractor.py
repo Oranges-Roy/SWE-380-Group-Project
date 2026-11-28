@@ -2,32 +2,42 @@ import os
 import sqlite3
 import pandas as pd
 
-# Define default database path and target languages (change or expand as needed)
+# Define default database path and expanded target languages
 default_dbpath = "agent_skills_release.db"
-target_languages = ("c++", "cpp", "python", "py", "rust", "javascript", "js", "java")
+target_languages = (
+    "c++",
+    "cpp",
+    "python",
+    "py",
+    "rust",
+    "javascript",
+    "js",
+)
 
 # Loop until a valid database file path is provided
 while True:
-  user_input = (
-      input(
-          f"Enter path to agent_skills_release.db (copy as path) (press"
-          f" Enter for default '{default_dbpath}'): "
-      )
-      .strip()
-      .strip("'\"")
-  )
-  dbpath = user_input if user_input else default_dbpath
-
-  if os.path.isfile(dbpath):
-    print(f"Connecting to database at: {dbpath}")
-    break
-  else:
-    print(f"Error: File '{dbpath}' not found. Please enter a valid path.\n")
+    user_input = (
+        input(f"Enter path to agent_skills_release.db (copy as path) (press Enter for default '{default_dbpath}'): ")
+        .strip()
+        .strip("'\"")
+    )
+    # Use default if user hits Enter without typing a path
+    dbpath = user_input if user_input else default_dbpath
+    
+    # Verify file existence
+    if os.path.isfile(dbpath):
+        print(f"Connecting to database at: {dbpath}")
+        break
+    else:
+        print(f"Error: File '{dbpath}' not found. Please enter a valid path.\n")
 
 conn = sqlite3.connect(dbpath)
 
-# Query with dynamic language tuple and primary deduplication
-query = """
+# Dynamically generate safe placeholders for the tuple
+placeholders = ','.join(['?'] * len(target_languages))
+
+# Query filtering by target languages, joining repos with artifacts, and keeping primary records
+query = f"""
 SELECT 
     a.repo_full_name,
     a.path,
@@ -40,17 +50,22 @@ SELECT
     r.stars
 FROM artifacts a
 JOIN repos r ON a.repo_full_name = r.full_name
-WHERE LOWER(r.language) IN ?
+WHERE LOWER(r.language) IN ({placeholders})
   AND a.dedup_primary = 1;
 """
 
-# Read query using parameters for safety and flexibility
-df = pd.read_sql_query(query, conn, params=(target_languages,))
+df = pd.read_sql_query(query, conn, params=target_languages)
 conn.close()
 
-print(f"Total skills extracted: {len(df)}")
+# Print extraction stats and language breakdown
+print(f"Total primary skills extracted: {len(df)}")
+print("\nBreakdown by language:")
+print(df['language'].value_counts(dropna=False))
 
-# Create the 'data' directory and save output
+# Create the 'data' directory if it doesn't exist
 os.makedirs("data", exist_ok=True)
-df.to_csv("data/extracted_skills_sample.csv", index=False)
-print("Saved to data/extracted_skills_sample.csv")
+
+# Save output
+output_file = "data/extracted_skills_multilang.csv"
+df.to_csv(output_file, index=False)
+print(f"\nSaved output to {output_file}")
