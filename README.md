@@ -8,7 +8,8 @@
 
 ## Executive Summary & Research Framing
 
-* **Research Question (RQ):** Within C++ repositories, how are GitSkills artifacts (`SKILL.md`) reused and propagated, how do near-duplicate clones cluster across different clone types (Type-1, Type-2, Type-3), and which skill contents maintain the largest populations and star reach?
+* **Research Question (RQ):** Within language repositories, how are GitSkills artifacts (`SKILL.md`) reused and propagated, how do near-duplicate clones cluster across different clone types (Type-1, Type-2, Type-3), and which skill contents maintain the largest populations and star reach?
+* **Example Language C++**
 * **Unit of Analysis:** A single `SKILL.md` artifact occurrence within a public C++ repository.
 * **Target Population & Sample:** Extracted from the `agent_skills_release.db` SQLite database by filtering for C++ projects (`LOWER(r.language) IN ('c++', 'cpp')`). This yields an initial sample of **10,737 skill occurrences** across C++ projects.
 
