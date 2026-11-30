@@ -49,7 +49,7 @@ Pranjal-
 - **Automated Exporting & Validation Sampling:** Generates complete metric catalogs, sorted top-10 similarity lists, content breakdown audits, distribution plots, and a balanced **30-pair stratified validation sample** (`validation_sample_30.csv`) for manual inspection via `src/inspect_pair_content.py`.
 # Methodology: Threshold Selection & Rationalization
 
-# Purely based our reasoning  on established software engineering literature and empirical TF-IDF vector properties: 
+*Purely based our reasoning  on established software engineering literature and empirical TF-IDF vector properties:* 
 
 ## 1. Overview of Metric & Lexical Properties
 In text-based clone detection, term frequency-inverse document frequency (TF-IDF) vectorization combined with cosine similarity measures lexical and token-level overlap across skill documents. Because TF-IDF penalizes common, ubiquitous words while heavily weighting unique domain terminology, cosine similarity serves as a reliable proxy for structural and functional alignment.
