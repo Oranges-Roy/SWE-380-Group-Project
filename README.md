@@ -102,13 +102,13 @@ These threshold cutoffs were initially selected as standard baseline heuristics 
   * `clone_distribution.csv` & `content_breakdown.csv`: Summary tables and audits tracking data hygiene (such as unfetched records and symlink stubs).
   * `<lang>_clones.png`: High-resolution distribution bar chart visualizing ecosystem breakdown.
 
-6. **Manual Inspection via `inspect_pair_content.py`:** Run script utilities to visually display and audit extracted pair contents. *(Empirical reviews using this script revealed key dataset insights regarding template boilerplate and unfetched content, directly informing our [THREATS_TO_VALIDITY.md](THREATS_TO_VALIDITY.md) evaluation).*
+## 6. **Manual Inspection via `inspect_pair_content.py`:** Run script utilities to visually display and audit extracted pair contents. *(Empirical reviews using this script revealed key dataset insights regarding template boilerplate and unfetched content, directly informing our [THREATS_TO_VALIDITY.md](THREATS_TO_VALIDITY.md) evaluation).*
 ---
-Pipeline Architecture & Execution
+**Pipeline Architecture & Execution
 **The Sprint 2 unified pipeline** (`run_language_pipeline.py`) replaces single-language scripts with a scalable, chunked architecture capable of processing large language corpora without out-of-memory errors.
 Sprint 3 adds app.py a local streamlit site that can be used to view and parse through the results from our pipeline. 
 ---
-7. **Streamlit**
+## 7. **Streamlit**
 App.py and its test deliverables are all under /src within App.zip 
 Follow current conditions for /results for updated or changed datasets.  
 **Launch the Interactive Streamlit Dashboard (Sprint 3):** Start the local web interface to visually browse, filter, and parse pipeline results and similarity pairs:
