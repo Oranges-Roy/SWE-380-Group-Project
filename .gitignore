@@ -5,3 +5,9 @@
 results/*/extracted_skills_*.csv
 results/python/python_similar_pairs.csv
 results/python/python_type1_pairs.csv
+
+# Background runs started from the app (src/pipeline_runner.py)
+results/*/ui_run.log
+results/*/ui_run.json
+results/runs/
+results/.staging/
