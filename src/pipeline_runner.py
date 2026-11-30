@@ -32,6 +32,9 @@ REPO = os.path.dirname(HERE)
 DEFAULT_T2, DEFAULT_T3 = 0.85, 0.65
 DONE_MARK, STOP_MARK = "### DONE", "### STOPPED"
 STAGES = ["Extract", "Type-1", "TF-IDF", "Categorise", "Verify"]
+# Windows: run every child without a console window, so none pops up and none can be
+# closed (closing one kills the process with 0xC000013A).
+NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 
 def lang_tag(lang: str) -> str:
@@ -112,14 +115,14 @@ def worker(args):
         log.write(f"$ {' '.join(cmd[1:])}\n")
         log.flush()
         t0 = time.time()
-        pipeline_rc = subprocess.call(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, env=env)
+        pipeline_rc = subprocess.call(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, env=env, **NO_WINDOW)
         verify_rc = ""
         if pipeline_rc == 0 and not args.dry_run:
             log.write("[5/5] Verifying outputs ...\n")
             log.flush()
             vcmd = [sys.executable, os.path.join(HERE, "verify_outputs.py"), "--lang", args.lang,
                     "--results", staging_root, "--type2", str(args.type2), "--type3", str(args.type3)]
-            verify_rc = subprocess.call(vcmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, env=env)
+            verify_rc = subprocess.call(vcmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, env=env, **NO_WINDOW)
             if verify_rc == 0:
                 moved = 0
                 for name in os.listdir(staging_dir):
@@ -148,7 +151,7 @@ def start_run(db, lang, type2=DEFAULT_T2, type3=DEFAULT_T3, max_cells=20_000_000
         cmd.append("--dry-run")
     kw = {"cwd": REPO, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if os.name == "nt":
-        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | 0x00000008  # DETACHED_PROCESS
+        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     else:
         kw["start_new_session"] = True
     proc = subprocess.Popen(cmd, **kw)
