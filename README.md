@@ -120,4 +120,5 @@ These threshold cutoffs were initially selected as standard baseline heuristics 
   python src/pipeline_runner.py --lang java --status
   python src/pipeline_runner.py --lang java --stop
   ```
+* **Large Languages:** The size warning is based only on skill count (above 200,000 occurrences, e.g. Python, TypeScript, HTML and JavaScript): it then pre-selects a dry run, but does not check the machine's RAM or stop a full run. A full Python run needs a 64 GB machine (about 13.5 GB peak memory and about 19 hours); on a 16 GB laptop it runs out of memory and slows the machine down instead of failing cleanly. Use the dry run first, and run large languages on a large-memory machine with `--max-cells 300000000`.
 * **Dataset Configuration:** Star metrics, the explorer and the skill checker need the local, uncommitted pipeline outputs `results/<lang>/<lang>_similar_pairs.csv` and `results/<lang>/extracted_skills_<lang>.csv` (create them with `src/run_language_pipeline.py`). Without them, C++ falls back to `data/samples/extracted_skills_sample.zip`. Python's large files are only loaded when **Load large Python files** is ticked in the sidebar.
