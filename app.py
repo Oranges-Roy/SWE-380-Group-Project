@@ -14,6 +14,7 @@ running the pipeline and are not committed.
 
 import hashlib
 import os
+import re
 import sys
 import time
 
@@ -339,6 +340,53 @@ STAGE_LABELS = ["Extract skills from the database", "Type-1 (identical SHA)",
                 "Type-2 / Type-3 (TF-IDF cosine)", "Categorise and plot", "Verify outputs"]
 
 
+def run_results(s, lang):
+    """What a finished run produced: dry-run estimates, or verification and the new distribution."""
+    out_dir = s["out_dir"].replace(os.sep, "/")
+    if s["crashed"]:
+        st.error("The run ended without finishing (the process is gone). Existing results were not changed; "
+                 "see the log below.")
+        return
+    if s["pipeline_exit"] != 0:
+        st.error(f"The pipeline failed (exit code {s['pipeline_exit']}). Existing results in `{out_dir}/` "
+                 "were not changed; see the log below.")
+        return
+    if s["dry_run"]:
+        est = {}
+        for line in s["estimates"]:
+            m = re.match(r"estimated (pairs|memory for pairs|comparison time)[^:]*: (.+)", line)
+            if m:
+                est[m.group(1)] = m.group(2)
+        st.success("Dry run finished: estimates below. Untick dry run to do the full run.")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Estimated similar pairs", est.get("pairs", "?"))
+        c2.metric("Memory for pairs", est.get("memory for pairs", "?"))
+        c3.metric("Comparison time", est.get("comparison time", "?").split(" (")[0])
+        st.caption("Time estimates are a lower bound: the Python run took about 75% longer than estimated.")
+        return
+
+    checks = [re.match(r"(PASS|FAIL)\s+(.+?)(?:\s{2}\((.*)\))?$", ln) for ln in s["verify_lines"]]
+    table = pd.DataFrame([{"result": "✅ PASS" if m.group(1) == "PASS" else "❌ FAIL", "check": m.group(2),
+                           "detail": m.group(3) or ""} for m in checks if m])
+    if s["verify_exit"] == 0:
+        st.success(f"Finished and verified: {s['summary']}. The outputs are in `{out_dir}/`.")
+    else:
+        st.error(f"Verification failed ({s['summary']}). The new outputs were kept in staging; "
+                 f"`{out_dir}/` was not changed.")
+    with st.expander("Verification checks", expanded=s["verify_exit"] != 0):
+        st.dataframe(table, width="stretch", hide_index=True)
+
+    dist_path = os.path.join(s["out_dir"], "clone_distribution.csv")
+    if s["verify_exit"] == 0 and os.path.exists(dist_path):
+        st.markdown("**Clone distribution from this run**")
+        dist = pd.read_csv(dist_path, index_col=0)
+        c1, c2 = st.columns([1, 1])
+        c1.dataframe(dist, width="stretch")
+        c2.bar_chart(dist.drop("Total", errors="ignore")["count"])
+        if s["root"] == "results":
+            st.caption(f"Pick **{runner.lang_tag(lang)}** in the sidebar to explore these results in the other tabs.")
+
+
 @st.fragment(run_every=2)
 def run_panel(db, lang, t2, t3, cells, dry):
     """Start button plus a live view of the background run, refreshed every 2 seconds."""
@@ -375,6 +423,9 @@ def run_panel(db, lang, t2, t3, cells, dry):
             done_n, total_n = s["compared"]
             st.progress(min(s["progress"], 1.0),
                         text=f"compared {done_n:,} / {total_n:,} distinct files, {s['pairs_so_far']:,} pairs so far")
+
+    if s["done"] or s["crashed"]:
+        run_results(s, lang)
 
     if s.get("started"):
         if s["running"]:
