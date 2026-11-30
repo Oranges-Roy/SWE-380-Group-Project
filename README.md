@@ -2,7 +2,6 @@
 
 **Course:** SWE 380 / CSC 580  
 **Ecosystem:** GitSkills / `agent_skills_release.db` (`SKILL.md` artifacts across Python, C++, Java, JS/TS, Go, Rust, C#)  
-**Sprint:** Sprint 2 — Multi-Language Scaling, Validation & Pipeline Verification
 
 ---
 
@@ -107,3 +106,4 @@ These threshold cutoffs were initially selected as standard baseline heuristics 
 ## Pipeline Architecture & Execution
 
 The Sprint 2 unified pipeline (`run_language_pipeline.py`) replaces single-language scripts with a scalable, chunked architecture capable of processing large language corpora without out-of-memory errors.
+Sprint 3 adds app.py a local streamlit site that can be used to view and parse through the results from our pipeline. 
