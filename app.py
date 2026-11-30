@@ -15,6 +15,7 @@ running the pipeline and are not committed.
 import hashlib
 import os
 import sys
+import time
 
 import pandas as pd
 import streamlit as st
@@ -334,6 +335,63 @@ def db_languages(db_path):
     return runner.language_counts(db_path)
 
 
+STAGE_LABELS = ["Extract skills from the database", "Type-1 (identical SHA)",
+                "Type-2 / Type-3 (TF-IDF cosine)", "Categorise and plot", "Verify outputs"]
+
+
+@st.fragment(run_every=2)
+def run_panel(db, lang, t2, t3, cells, dry):
+    """Start button plus a live view of the background run, refreshed every 2 seconds."""
+    s = runner.read_status(lang, t2, t3)
+    if not s["running"] and st.button("Start run", type="primary", key="run_start"):
+        state = runner.start_run(db, lang, t2, t3, cells, dry)
+        st.success(f"Started {'a dry run' if dry else 'a full run'} for **{lang}** (pid {state['pid']}).")
+        s = runner.read_status(lang, t2, t3)
+    st.divider()
+    if not s["exists"]:
+        st.caption(f"No run has been started for {lang} with these thresholds yet.")
+        return
+    label = f"{lang}" + (" (dry run)" if s["dry_run"] else "")
+    if s["running"]:
+        st.subheader(f"Running: {label}")
+    elif s["stopped"]:
+        st.subheader(f"Stopped: {label}")
+    elif s["crashed"]:
+        st.subheader(f"Ended unexpectedly: {label}")
+    else:
+        st.subheader(f"Last run: {label}")
+
+    n_stages = 3 if s["dry_run"] else 5
+    ok = s["done"] and s["pipeline_exit"] == 0 and (s["dry_run"] or s["verify_exit"] == 0)
+    for i, name in enumerate(STAGE_LABELS[:n_stages], start=1):
+        if ok or s["stage"] > i:
+            icon = "✅"
+        elif s["stage"] == i:
+            icon = "⏳" if s["running"] else "⏹️" if s["stopped"] else "❌"
+        else:
+            icon = "⬜"
+        st.markdown(f"{icon} **{i}. {name}**")
+        if i == 3 and s["compared"] and (s["running"] or s["stage"] == 3):
+            done_n, total_n = s["compared"]
+            st.progress(min(s["progress"], 1.0),
+                        text=f"compared {done_n:,} / {total_n:,} distinct files, {s['pairs_so_far']:,} pairs so far")
+
+    if s.get("started"):
+        if s["running"]:
+            seconds = int(time.time() - s["started"])
+        elif s["done"] and s["elapsed_s"] is not None:
+            seconds = s["elapsed_s"]
+        else:  # stopped or ended unexpectedly: the log's last write is when it ended
+            seconds = int(os.path.getmtime(s["log_path"]) - s["started"])
+        st.caption(f"Elapsed: {seconds // 3600} h {seconds % 3600 // 60} min {seconds % 60} s"
+                   + (f" | pid {s['pid']}" if s["running"] else ""))
+    if s["running"] and st.button("Stop run", key=f"stop_{lang}"):
+        runner.stop_run(lang, t2, t3)
+        st.rerun(scope="fragment")
+    with st.expander("Log", expanded=s["running"]):
+        st.code(s["log_tail"] or "(empty)", language="text")
+
+
 with tab4:
     st.header("Run the Pipeline")
     st.markdown(
@@ -375,9 +433,4 @@ with tab4:
             st.caption(f"Outputs go to `{out_root.replace(os.sep, '/')}/{runner.lang_tag(run_lang)}/`"
                        + ("" if out_root == "results" else " (custom thresholds: the committed results are not touched)")
                        + ". They only replace existing files there once verification passes.")
-            status = runner.read_status(run_lang, run_t2, run_t3)
-            if status["running"]:
-                st.info(f"A run for **{run_lang}** is already in progress (pid {status['pid']}).")
-            elif st.button("Start run", type="primary", key="run_start"):
-                state = runner.start_run(clean(db_path), run_lang, run_t2, run_t3, run_cells, run_dry)
-                st.success(f"Started {'a dry run' if run_dry else 'a full run'} for **{run_lang}** (pid {state['pid']}).")
+            run_panel(clean(db_path), run_lang, run_t2, run_t3, run_cells, run_dry)

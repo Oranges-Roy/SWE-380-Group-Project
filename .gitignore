@@ -11,3 +11,6 @@ results/*/ui_run.log
 results/*/ui_run.json
 results/runs/
 results/.staging/
+
+# Python bytecode
+__pycache__/
