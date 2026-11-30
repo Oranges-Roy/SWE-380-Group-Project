@@ -2,7 +2,7 @@
 
 **Course:** SWE 380 / CSC 580  
 **Ecosystem:** GitSkills / `agent_skills_release.db` (`SKILL.md` artifacts across Python, C++, Java, JS/TS, Go, Rust, C#)  
-
+Our results are strictly from C++, Python, Java and Rust
 ---
 
 ## Executive Summary & Research Framing
@@ -107,3 +107,10 @@ These threshold cutoffs were initially selected as standard baseline heuristics 
 
 The Sprint 2 unified pipeline (`run_language_pipeline.py`) replaces single-language scripts with a scalable, chunked architecture capable of processing large language corpora without out-of-memory errors.
 Sprint 3 adds app.py a local streamlit site that can be used to view and parse through the results from our pipeline. 
+---
+7. **Streamlit**
+App.py and its test deliverables are all under /src within App.zip 
+Follow current conditions for /results for updated or changed datasets.  
+**Launch the Interactive Streamlit Dashboard (Sprint 3):** Start the local web interface to visually browse, filter, and parse pipeline results and similarity pairs:
+   ```bash
+   streamlit run app.py
