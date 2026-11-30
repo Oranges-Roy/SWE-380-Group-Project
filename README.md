@@ -108,10 +108,16 @@ These threshold cutoffs were initially selected as standard baseline heuristics 
 * **Deliverable Location:** `app.py` in the repository root. It reads the pipeline outputs directly from `results/<lang>/`. (`src/App.zip` holds the original Sprint 3 version.)
 * **Launch Instructions:** Start the local web interface from the repository root:
   ```bash
-  pip install streamlit pandas scikit-learn
+  pip install -r requirements.txt
   streamlit run app.py
   ```
 * **Corpus Dashboard:** Clone distribution, chart and content breakdown (rows with no content and symlink stubs) for C++, Java, Rust and Python, from the committed summary files; plus unique repositories and total star reach, with each repository's stars counted once.
 * **Similarity & Stars Explorer:** Filter similar pairs by clone type and minimum similarity score (0.65-1.0), and sort them by similarity or star reach.
 * **External Skill Checker (BYOS):** Upload a `SKILL.md` file. It is **Type-1** if a byte-identical file (same git SHA) is already in the corpus; otherwise TF-IDF cosine similarity with the pipeline's exact settings gives **Type-2** ($\ge 0.85$), **Type-3** ($\ge 0.65$) or **Truly Unique**, and the 5 closest skills are listed. Available for languages with up to 100,000 skill occurrences (C++, Java and Rust).
+* **Run Pipeline:** Pick a language (with its skill count from the database), thresholds, chunk size and an optional dry run, then start `src/run_language_pipeline.py` in the background. The tab shows each stage (extract, Type-1, TF-IDF, categorise, verify) with a progress bar and the log, can stop the run, and afterwards shows the `src/verify_outputs.py` checks and the new clone distribution (or, for a dry run, the estimated pairs, memory and time). Outputs are written to a staging folder and only replace `results/<lang>/` once verification passes; custom thresholds write to `results/runs/` instead, so the committed results are never overwritten. Runs keep going if the page is closed, and can also be controlled from the command line:
+  ```bash
+  python src/pipeline_runner.py --db agent_skills_release.db --lang java --start
+  python src/pipeline_runner.py --lang java --status
+  python src/pipeline_runner.py --lang java --stop
+  ```
 * **Dataset Configuration:** Star metrics, the explorer and the skill checker need the local, uncommitted pipeline outputs `results/<lang>/<lang>_similar_pairs.csv` and `results/<lang>/extracted_skills_<lang>.csv` (create them with `src/run_language_pipeline.py`). Without them, C++ falls back to `data/samples/extracted_skills_sample.zip`. Python's large files are only loaded when **Load large Python files** is ticked in the sidebar.
