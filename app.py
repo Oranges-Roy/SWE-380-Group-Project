@@ -14,6 +14,7 @@ running the pipeline and are not committed.
 
 import hashlib
 import os
+import sys
 
 import pandas as pd
 import streamlit as st
@@ -24,6 +25,10 @@ TYPE1, TYPE2, TYPE3, UNIQUE = ("Type-1 (Verbatim)", "Type-2 (Parameterized)",
 TYPE2_MIN, TYPE3_MIN = 0.85, 0.65          # same thresholds as the pipeline
 CHECKER_MAX_ROWS = 100_000                 # skill checker limit (Python has 1.66 M rows)
 PIPELINE_CMD = "python src/run_language_pipeline.py --db agent_skills_release.db --lang {lang}"
+LARGE_RUN_ROWS = 200_000                   # above this, the Run tab defaults to a dry run
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+import pipeline_runner as runner  # noqa: E402
 
 st.set_page_config(
     page_title="Multi-Language GitSkills Visualizer", layout="wide"
@@ -114,8 +119,9 @@ python_ok = tag != "python" or st.sidebar.checkbox(
 raw_df = load_raw(raw_path, with_content=False) if python_ok else None
 
 # --- TABS NAVIGATION ---
-tab1, tab2, tab3 = st.tabs(
-    ["📊 Corpus Dashboard", "🔍 Similarity & Stars Explorer", "🧪 External Skill Checker"]
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["📊 Corpus Dashboard", "🔍 Similarity & Stars Explorer", "🧪 External Skill Checker",
+     "▶️ Run Pipeline"]
 )
 
 # --- TAB 1: CORPUS DASHBOARD ---
@@ -320,3 +326,58 @@ with tab3:
                     top[["name", "repo_full_name", "stars", "similarity_score", "clone_type"]]
                     .rename(columns={"name": "skill_name", "repo_full_name": "repository"}),
                     width="stretch", hide_index=True)
+
+
+# --- TAB 4: RUN PIPELINE ---
+@st.cache_data(show_spinner="Counting skills per language in the database ...")
+def db_languages(db_path):
+    return runner.language_counts(db_path)
+
+
+with tab4:
+    st.header("Run the Pipeline")
+    st.markdown(
+        "Run `src/run_language_pipeline.py` for a language in the background, then check the outputs "
+        "with `src/verify_outputs.py`. The run keeps going if you close this page."
+    )
+
+    db_path = st.text_input("Database path", value="agent_skills_release.db", key="run_db")
+    if not os.path.exists(clean(db_path)):
+        st.warning("Database not found. Download `agent_skills_release.db` (see the README) and give its path here.")
+    else:
+        counts = dict(db_languages(clean(db_path)))
+        names = list(counts)
+        default = names.index(pipeline_lang) if pipeline_lang in names else 0
+        run_lang = st.selectbox("Language", names, index=default,
+                                format_func=lambda n: f"{n} ({counts[n]:,} skill occurrences)", key="run_lang")
+        rows = counts[run_lang]
+
+        col_a, col_b = st.columns(2)
+        with col_a:
+            run_t2 = st.number_input("Type-2 threshold", 0.65, 1.0, runner.DEFAULT_T2, 0.01, key="run_t2")
+            run_t3 = st.number_input("Type-3 threshold", 0.0, 1.0, runner.DEFAULT_T3, 0.01, key="run_t3")
+        with col_b:
+            run_cells = st.selectbox(
+                "Chunk size (--max-cells)", [20_000_000, 100_000_000, 300_000_000],
+                format_func=lambda c: f"{c:,}" + {20_000_000: " (16 GB laptop)", 100_000_000: "",
+                                                   300_000_000: " (64 GB machine)"}.get(c, ""), key="run_cells")
+            large = rows > LARGE_RUN_ROWS
+            run_dry = st.checkbox("Dry run (estimate pairs, memory and time, then stop)", value=large,
+                                  key=f"run_dry_{run_lang}")
+
+        if large:
+            st.warning(f"**{run_lang}** has {rows:,} skill occurrences. A full run needs a large-memory machine "
+                       "(Python: 64 GB and about 19 hours). Start with a dry run to see the estimate.")
+        if run_t3 >= run_t2:
+            st.error("The Type-3 threshold must be lower than the Type-2 threshold.")
+        else:
+            out_root = runner.results_root(run_t2, run_t3)
+            st.caption(f"Outputs go to `{out_root.replace(os.sep, '/')}/{runner.lang_tag(run_lang)}/`"
+                       + ("" if out_root == "results" else " (custom thresholds: the committed results are not touched)")
+                       + ". They only replace existing files there once verification passes.")
+            status = runner.read_status(run_lang, run_t2, run_t3)
+            if status["running"]:
+                st.info(f"A run for **{run_lang}** is already in progress (pid {status['pid']}).")
+            elif st.button("Start run", type="primary", key="run_start"):
+                state = runner.start_run(clean(db_path), run_lang, run_t2, run_t3, run_cells, run_dry)
+                st.success(f"Started {'a dry run' if run_dry else 'a full run'} for **{run_lang}** (pid {state['pid']}).")
