@@ -1,7 +1,7 @@
-My main job this semester was taking the C++ method from Sprint 1 and turning it into one pipeline that runs the same way for any language, so the Java, Python, Rust and C++ results could be compared fairly.
-The hardest part was scale: Python alone has 1.65 million skill rows, the first attempt ran out of memory on a 16 GB laptop, and the final run took about 19 hours on a 64 GB lab machine after I reworked the extraction to stream in chunks and store pairs compactly.
+My main job this in this project was taking the C++ method from Sprint 1 and turning it into one pipeline that runs the same way for any language, so the Java, Python, Rust and C++ results could be compared fairly.
+The hardest part was scale: Python alone has 1.65 million skill rows, the first attempt ran out of memory on a 16 GB laptop, and the final run took about 22 hours on a 64 GB lab machine after I reworked the extraction to stream in chunks (50K chunks) and store pairs compactly.
 The biggest lesson came from checking our own results. Re-running C++ through the new pipeline showed that some of our Sprint 1 chart numbers were wrong, and auditing the database showed that 30-57% of rows never had their content fetched, which inflated both the Type-1 and "Truly Unique" counts.
 Manually reviewing 120 pairs taught me that a similarity score is not the same as a real clone: Type-2 matches were mostly genuine, but most Type-3 matches were skills built from the same template.
 Because of that, I added automated output checks and a content breakdown, so anyone re-running the pipeline can see these problems instead of trusting the raw numbers.
-Getting the Streamlit app to use each language's own data and to give the same answers as the pipeline was a good reminder that a tool is only useful if it agrees with the analysis behind it.
+Getting the Streamlit app to use each language's own data and to give the same answers as the pipeline (run_language_pipeline.py) was a good reminder that a tool is only useful if it agrees with the analysis behind it.
 If I did this again, I would check data quality and validate a small sample before running the full analysis, not after.
